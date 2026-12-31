@@ -46,7 +46,7 @@ A static HTTP server is required because the app uses ES modules and a Web Worke
 
 ## Deploy
 
-The repository is ready for GitHub Pages: publish the `main` branch from the repository root. The site is fully static.
+The repository is ready for GitHub Pages: publish the `master` branch from the repository root. The site is fully static.
 
 ## Project structure
 
