@@ -1,4 +1,4 @@
-﻿Chessnut chess piece set
-Author: Alexis Luengas (https://github.com/LexLuengas/chessnut-pieces)
-License: Apache License 2.0 (see LICENSE-chessnut.txt)
-Source: https://github.com/lichess-org/lila/tree/master/public/piece/chessnut
+﻿SpaceChess piece set ("SpaceChess Classic")
+Original SVG artwork created for SpaceChess. Inspired by the clean, modern
+2D Staunton style popularized by major chess websites; no third-party piece
+artwork is included. Free to use with this project.

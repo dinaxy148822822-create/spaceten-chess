@@ -170,7 +170,7 @@
   <footer class="site-footer">
     <span>SpaceChess · original interface for SpaceTen</span>
     <span class="dot-sep">•</span>
-    <span>Engine: <a href="https://github.com/niklasf/stockfish.js" target="_blank" rel="noopener noreferrer">Stockfish.js</a> (GPLv3), running locally in your browser</span>
+    <span>Engine: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener noreferrer">Stockfish 19</a> (GPLv3), running locally in your browser</span>
   </footer>
 
   <dialog class="dialog" id="howDialog" aria-labelledby="howTitle">
@@ -186,7 +186,7 @@
         <li><b>Help while playing:</b> use <b>Undo</b> to take back your move, <b>Hint</b> for an engine suggestion, <b>Flip</b> to rotate the board, or <b>Resign</b>.</li>
         <li><b>Sound:</b> toggle the speaker button in the top bar. No sign-in is needed and all moves are calculated on your device.</li>
       </ul>
-      <p class="muted">The computer is powered by Stockfish running locally as WebAssembly. Strength below ~1300 Elo is shaped by limiting search depth and choosing among plausible moves, so lower-level bots play more like imperfect humans.</p>
+      <p class="muted">The computer is powered by Stockfish 19 running locally as WebAssembly. From 1320 Elo upward it uses Stockfish's own strength limiter (UCI_Elo); below that, moves are chosen from engine analysis with a calibrated error model so each level plays close to its rating.</p>
     </div>
     <div class="dialog-foot">
       <button class="primary-btn" type="button" data-close-dialog>Got it</button>

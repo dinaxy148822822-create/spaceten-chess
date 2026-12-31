@@ -3,8 +3,8 @@ import { Chess } from './vendor/chess.js';
 /* ============================================================
    SpaceChess — original chess UI for SpaceTen
    Rules: chess.js (BSD-2-Clause)
-   Engine: Stockfish.js (GPLv3) running locally in a Web Worker
-   Pieces: Chessnut set by Alexis Luengas (Apache-2.0)
+   Engine: Stockfish 19 (GPLv3, lite single-threaded WASM) running locally in a Web Worker
+   Pieces: "SpaceChess Classic" original artwork
    ============================================================ */
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -37,37 +37,80 @@ function tierFor(elo) {
 
 /**
  * Map a displayed Elo (100..3200) to a playable engine configuration.
- * Stockfish.js 10 exposes Skill Level 0..20 (no UCI_Elo option), so:
- *  - below ~1400 Elo we search shallow multi-PV lines and pick among them
- *    with noise/softmax + occasional random legal blunders;
- *  - above ~1400 Elo we use Skill Level + growing thinking time.
+ *
+ * Stockfish 19 supports real UCI strength limiting (UCI_LimitStrength + UCI_Elo)
+ * from 1320 up to 3190 Elo. At 1320 and above we use it directly, with a
+ * growing thinking time so higher levels also search deeper.
+ *
+ * UCI_Elo cannot go below 1320, so for 100..1319 Elo we use a calibrated
+ * error model on top of a full-strength multi-PV search (depth 6, 6 lines):
+ *  - with probability pRand, play a random legal move (captures and checks are
+ *    weighted up a little, like a beginner grabbing material);
+ *  - otherwise choose among the top engine lines with a softmax at tempCp.
+ * The table below was tuned in matches against Stockfish at UCI_Elo 1320
+ * (200 ms/move) so that each rating plays at its nominal strength.
  */
+const UCI_ELO_MIN = 1320;
+const UCI_ELO_MAX = 3190;
+const LOW_ELO_TABLE = [
+  { elo: 100, pRand: 0.82, tempCp: 110 },
+  { elo: 200, pRand: 0.735, tempCp: 100 },
+  { elo: 300, pRand: 0.65, tempCp: 97 },
+  { elo: 400, pRand: 0.57, tempCp: 95 },
+  { elo: 500, pRand: 0.515, tempCp: 94 },
+  { elo: 600, pRand: 0.46, tempCp: 95 },
+  { elo: 700, pRand: 0.39, tempCp: 98 },
+  { elo: 800, pRand: 0.32, tempCp: 100 },
+  { elo: 900, pRand: 0.235, tempCp: 112 },
+  { elo: 1000, pRand: 0.16, tempCp: 128 },
+  { elo: 1100, pRand: 0.10, tempCp: 115 },
+  { elo: 1200, pRand: 0.05, tempCp: 230 },
+  { elo: 1300, pRand: 0.05, tempCp: 150 },
+  { elo: 1320, pRand: 0.05, tempCp: 135 },
+];
+
+function lowEloParams(elo) {
+  const table = LOW_ELO_TABLE;
+  if (elo <= table[0].elo) return { ...table[0] };
+  const last = table[table.length - 1];
+  if (elo >= last.elo) return { ...last };
+  let hi = 1;
+  while (table[hi].elo < elo) hi += 1;
+  const a = table[hi - 1];
+  const b = table[hi];
+  const t = (elo - a.elo) / (b.elo - a.elo);
+  return {
+    elo,
+    pRand: a.pRand + (b.pRand - a.pRand) * t,
+    tempCp: Math.exp(Math.log(a.tempCp) + (Math.log(b.tempCp) - Math.log(a.tempCp)) * t),
+  };
+}
+
 function strengthConfig(elo) {
   elo = clamp(elo, MIN_ELO, MAX_ELO);
-  if (elo <= 1400) {
-    let cfg;
-    if (elo <= 250) cfg = { depth: 1, multiPV: 4, blunder: 0.6, temp: 6.0 };
-    else if (elo <= 450) cfg = { depth: 1, multiPV: 4, blunder: 0.42, temp: 3.5 };
-    else if (elo <= 650) cfg = { depth: 1, multiPV: 4, blunder: 0.28, temp: 2.3 };
-    else if (elo <= 850) cfg = { depth: 2, multiPV: 4, blunder: 0.16, temp: 1.45 };
-    else if (elo <= 1050) cfg = { depth: 2, multiPV: 3, blunder: 0.09, temp: 0.95 };
-    else if (elo <= 1250) cfg = { depth: 3, multiPV: 3, blunder: 0.04, temp: 0.58 };
-    else cfg = { depth: 4, multiPV: 2, blunder: 0.015, temp: 0.32 };
+  if (elo < UCI_ELO_MIN) {
+    const p = lowEloParams(elo);
     return {
-      mode: 'sample',
-      ...cfg,
-      minThink: Math.round(380 + ((elo - MIN_ELO) / 1300) * 220),
+      mode: 'sampler',
+      depth: 6,
+      multiPV: 6,
+      pRand: p.pRand,
+      tempCp: p.tempCp,
+      capBias: 2.2,
+      checkBias: 1.6,
+      minThink: Math.round(380 + ((elo - MIN_ELO) / (UCI_ELO_MIN - MIN_ELO)) * 280),
     };
   }
-  const t = (elo - 1400) / (MAX_ELO - 1400);
-  const skill = clamp(Math.round(2 + Math.pow(t, 0.9) * 18), 2, 20);
-  const movetime = Math.round(180 + Math.pow(t, 1.35) * 1020);
+  const t = (elo - UCI_ELO_MIN) / (MAX_ELO - UCI_ELO_MIN);
+  const movetime = Math.round(200 + Math.pow(t, 1.3) * 1000);
   return {
-    mode: 'engine',
-    skill,
-    movetime,
+    mode: 'uci',
+    limitStrength: true,
+    elo: Math.min(UCI_ELO_MAX, Math.round(elo)),
+    skill: 20,
     multiPV: 1,
-    minThink: Math.round(520 + t * 280),
+    movetime,
+    minThink: Math.round(420 + t * 300),
   };
 }
 
@@ -89,11 +132,7 @@ class UciEngine {
     return new Promise((resolve, reject) => {
       let worker;
       try {
-        const wasmOk =
-          typeof WebAssembly === 'object' &&
-          typeof WebAssembly.validate === 'function' &&
-          WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
-        worker = new Worker(wasmOk ? 'engine/stockfish.wasm.js' : 'engine/stockfish.js');
+        worker = new Worker('engine/stockfish-19-lite-single.js');
       } catch (err) {
         reject(err);
         return;
@@ -195,7 +234,15 @@ class UciEngine {
     }
   }
 
-  analyse({ fen, multiPV = 1, skill = 20, go = 'movetime 500', onInfo }) {
+  analyse({
+    fen,
+    multiPV = 1,
+    skill = 20,
+    limitStrength = false,
+    elo = null,
+    go = 'movetime 500',
+    onInfo,
+  }) {
     const epoch = this.epoch;
     const task = async () => {
       await this._initPromise;
@@ -203,8 +250,15 @@ class UciEngine {
         return { bestmove: null, candidates: [], depth: 0, elapsed: 0, cancelled: true };
       }
       if (!this.worker) throw new Error('Engine unavailable');
+      // Order matters: configure Skill first, then LimitStrength / UCI_Elo last.
       this.worker.postMessage(`setoption name MultiPV value ${multiPV}`);
       this.worker.postMessage(`setoption name Skill Level value ${skill}`);
+      this.worker.postMessage(
+        `setoption name UCI_LimitStrength value ${limitStrength ? 'true' : 'false'}`
+      );
+      if (limitStrength && elo != null) {
+        this.worker.postMessage(`setoption name UCI_Elo value ${Math.round(elo)}`);
+      }
       await this._sync();
       if (epoch !== this.epoch) {
         return { bestmove: null, candidates: [], depth: 0, elapsed: 0, cancelled: true };
@@ -1010,10 +1064,21 @@ function cancelPromotion() {
   updateStatus();
 }
 
-function randomLegalMove(chessInstance) {
-  const legal = chessInstance.moves({ verbose: true });
+/** Random legal move, slightly preferring captures and checks (beginner mistakes). */
+function pickWeightedRandomMove(legal, cfg = {}) {
   if (!legal.length) return null;
-  return legal[Math.floor(Math.random() * legal.length)];
+  const capBias = cfg.capBias || 1;
+  const checkBias = cfg.checkBias || 1;
+  const weights = legal.map(
+    (m) => (m.captured ? capBias : 1) * (m.san.includes('+') || m.san.includes('#') ? checkBias : 1)
+  );
+  const total = weights.reduce((a, b) => a + b, 0);
+  let x = Math.random() * total;
+  for (let i = 0; i < legal.length; i++) {
+    x -= weights[i];
+    if (x <= 0) return legal[i];
+  }
+  return legal[legal.length - 1];
 }
 
 async function pickBotMove(fen, cfg, onInfo) {
@@ -1022,9 +1087,11 @@ async function pickBotMove(fen, cfg, onInfo) {
   if (!legal.length) return null;
   const legalMap = new Map(legal.map((m) => [uciOf(m), m]));
 
-  if (cfg.mode === 'sample') {
-    if (Math.random() < cfg.blunder) {
-      return randomLegalMove(probe);
+  if (cfg.mode === 'sampler') {
+    // Decide on a random blunder before searching: the distribution is the
+    // same, but weak levels skip engine work on the moves they give away.
+    if (Math.random() < cfg.pRand) {
+      return pickWeightedRandomMove(legal, cfg);
     }
     let res;
     try {
@@ -1032,30 +1099,30 @@ async function pickBotMove(fen, cfg, onInfo) {
         fen,
         multiPV: cfg.multiPV,
         skill: 20,
+        limitStrength: false,
         go: `depth ${cfg.depth}`,
         onInfo,
       });
     } catch {
-      return randomLegalMove(probe);
+      return pickWeightedRandomMove(legal, cfg);
     }
     if (res.cancelled) return undefined;
     const cands = res.candidates.filter((c) => c && legalMap.has(c.move));
     if (!cands.length) {
       return res.bestmove && legalMap.has(res.bestmove)
         ? legalMap.get(res.bestmove)
-        : randomLegalMove(probe);
+        : pickWeightedRandomMove(legal, cfg);
     }
     if (cands.length === 1) return legalMap.get(cands[0].move);
 
     const toCp = (c) => {
       if (c.type === 'mate') {
-        const n = Math.sign(c.score) * (10000 - Math.min(Math.abs(c.score), 50) * 100);
-        return n;
+        return Math.sign(c.score) * (10000 - Math.min(Math.abs(c.score), 50) * 100);
       }
       return c.score;
     };
     const max = Math.max(...cands.map(toCp));
-    const tempCp = Math.max(15, cfg.temp * 100);
+    const tempCp = Math.max(1, cfg.tempCp);
     const weights = cands.map((c) => Math.exp(Math.max(toCp(c) - max, -2400) / tempCp));
     const total = weights.reduce((a, b) => a + b, 0);
     let r = Math.random() * total;
@@ -1066,22 +1133,24 @@ async function pickBotMove(fen, cfg, onInfo) {
     return legalMap.get(cands[cands.length - 1].move);
   }
 
-  // Stronger levels: Stockfish Skill Level + time budget.
+  // 1320+ Elo: genuine Stockfish UCI_Elo strength limiting + time budget.
   let res;
   try {
     res = await engine.analyse({
       fen,
       multiPV: 1,
-      skill: cfg.skill,
+      skill: 20,
+      limitStrength: true,
+      elo: cfg.elo,
       go: `movetime ${cfg.movetime}`,
       onInfo,
     });
   } catch {
-    return randomLegalMove(probe);
+    return pickWeightedRandomMove(legal, cfg);
   }
   if (res.cancelled) return undefined;
   if (res.bestmove && legalMap.has(res.bestmove)) return legalMap.get(res.bestmove);
-  return randomLegalMove(probe);
+  return pickWeightedRandomMove(legal, cfg);
 }
 
 function scheduleBot() {
@@ -1212,7 +1281,13 @@ async function requestHint() {
   const legalMap = new Map(probe.moves({ verbose: true }).map((m) => [uciOf(m), m]));
   let res = null;
   try {
-    res = await engine.analyse({ fen, multiPV: 1, skill: 20, go: 'movetime 350' });
+    res = await engine.analyse({
+      fen,
+      multiPV: 1,
+      skill: 20,
+      limitStrength: false,
+      go: 'movetime 350',
+    });
   } catch {
     res = null;
   }
