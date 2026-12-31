@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#262421">
+  <meta name="description" content="SpaceChess — play chess against a computer from 100 to 3200 Elo. Original chess interface for SpaceTen with a local Stockfish engine.">
+  <title>SpaceChess — Play Chess vs Computer</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" aria-label="SpaceChess home">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="assets/pieces/wN.svg" alt="">
+        </span>
+        <span class="brand-name">Space<span>Chess</span></span>
+      </a>
+      <nav class="topnav" aria-label="Primary">
+        <a class="topnav-link active" href="./">Play</a>
+        <button class="topnav-link as-button" id="howBtn" type="button">How to play</button>
+      </nav>
+      <div class="topbar-right">
+        <span class="engine-pill loading" id="enginePill" title="Chess engine status">
+          <i aria-hidden="true"></i><span id="enginePillText">Loading engine…</span>
+        </span>
+        <button class="sound-btn" id="soundBtn" type="button" aria-label="Sound on" aria-pressed="true" title="Toggle sound">
+          <svg class="sound-on-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <svg class="sound-off-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="m16.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span class="sound-label">Sound</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app">
+    <section class="game-column" aria-label="Chess board and players">
+      <div class="player-card bot-card" id="topCard">
+        <div class="avatar bot-avatar" aria-hidden="true">
+          <img src="assets/pieces/wN.svg" alt="">
+        </div>
+        <div class="player-meta">
+          <div class="player-line">
+            <span class="player-name" id="botName">Computer</span>
+            <span class="elo-chip" id="botEloChip">800 Elo</span>
+            <span class="turn-dot" aria-hidden="true"></span>
+          </div>
+          <div class="captured-row" id="topCaptured" aria-label="Pieces captured by computer"></div>
+        </div>
+        <div class="material-badge" id="topMaterial"></div>
+      </div>
+
+      <div class="board-shell">
+        <div class="board-frame" id="boardFrame">
+          <div class="board" id="board" role="grid" aria-label="Chess board. Click a piece and then a highlighted square, or drag pieces to move.">
+            <div class="squares" id="squares"></div>
+            <div class="pieces" id="pieces"></div>
+            <svg class="arrows" id="arrows" viewBox="0 0 8 8" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </div>
+
+          <div class="promotion hidden" id="promotion" role="dialog" aria-modal="true" aria-label="Choose promotion piece">
+            <div class="promotion-panel">
+              <div class="promotion-title">Promote to</div>
+              <div class="promotion-options" id="promotionOptions"></div>
+            </div>
+          </div>
+
+          <div class="game-over-overlay hidden" id="gameOverOverlay" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
+            <div class="game-over-card">
+              <div class="result-icon" id="resultIcon" aria-hidden="true"></div>
+              <h2 id="gameOverTitle">You won!</h2>
+              <p id="gameOverSubtitle">by checkmate</p>
+              <div class="game-over-actions">
+                <button class="primary-btn" id="rematchBtn" type="button">Rematch</button>
+                <button class="secondary-btn" id="viewBoardBtn" type="button">View board</button>
+              </div>
+              <button class="text-btn" id="overNewGameBtn" type="button">Change bot settings</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="player-card you-card" id="bottomCard">
+        <div class="avatar you-avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="currentColor"/></svg>
+        </div>
+        <div class="player-meta">
+          <div class="player-line">
+            <span class="player-name">You</span>
+            <span class="color-chip" id="playerColorChip">White</span>
+            <span class="turn-dot" aria-hidden="true"></span>
+          </div>
+          <div class="captured-row" id="bottomCaptured" aria-label="Pieces captured by you"></div>
+        </div>
+        <div class="material-badge" id="bottomMaterial"></div>
+      </div>
+
+      <div class="board-actions" aria-label="Game controls">
+        <button class="action-btn" id="newGameQuickBtn" type="button" aria-label="Start a new game" title="Start a new game with the selected settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <span>New Game</span>
+        </button>
+        <button class="action-btn" id="undoBtn" type="button" aria-label="Undo last move" title="Take back your last move">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Undo</span>
+        </button>
+        <button class="action-btn" id="hintBtn" type="button" aria-label="Show a hint" title="Show a hint from the engine">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.3 1.4 2.3h4.6c.2-1 .7-1.7 1.4-2.3A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Hint</span>
+        </button>
+        <button class="action-btn" id="flipBtn" type="button" aria-label="Flip board" title="Flip the board">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14a4 4 0 0 1 4 4M17 20l4-4-4-4M21 16H7a4 4 0 0 1-4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Flip</span>
+        </button>
+        <button class="action-btn danger" id="resignBtn" type="button" aria-label="Resign game" title="Resign the game">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 4h11l-2.5 4L17 12H6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Resign</span>
+        </button>
+      </div>
+    </section>
+
+    <aside class="sidebar" aria-label="Game setup and moves">
+      <section class="panel setup-panel">
+        <div class="panel-head">
+          <h2>Play vs Computer</h2>
+          <span class="local-pill">Local engine</span>
+        </div>
+
+        <div class="strength-head">
+          <div>
+            <span class="field-label">Bot strength</span>
+            <div class="strength-value"><span id="eloValue">800</span><small>Elo</small></div>
+          </div>
+          <div class="strength-tier">
+            <span class="tier-name" id="tierName">Casual</span>
+            <small id="tierDesc">Knows the basics</small>
+          </div>
+        </div>
+        <input class="elo-slider" type="range" id="eloSlider" min="100" max="3200" step="50" value="800" aria-label="Bot strength in Elo points from 100 to 3200">
+        <div class="slider-scale" aria-hidden="true"><span>100</span><span>800</span><span>1600</span><span>2400</span><span>3200</span></div>
+
+        <div class="field-block">
+          <span class="field-label">Play as</span>
+          <div class="segmented" id="sideSelect" role="group" aria-label="Choose your color">
+            <button type="button" data-side="white" class="active"><i class="swatch white" aria-hidden="true"></i>White</button>
+            <button type="button" data-side="black"><i class="swatch black" aria-hidden="true"></i>Black</button>
+            <button type="button" data-side="random"><i class="swatch random" aria-hidden="true"></i>Random</button>
+          </div>
+        </div>
+
+        <button class="primary-btn full" id="startBtn" type="button">Start New Game</button>
+        <p class="setup-note">Choose a strength from <b>100</b> to <b>3200 Elo</b>. Settings apply when you start a new game.</p>
+      </section>
+
+      <section class="panel moves-panel">
+        <div class="panel-head">
+          <h2>Moves</h2>
+          <span class="status-pill" id="turnStatus">Your turn</span>
+        </div>
+        <div class="moves-scroll" id="movesScroll">
+          <div class="moves-empty" id="movesEmpty">Make a move to start the game.</div>
+          <ol class="moves-list" id="movesList"></ol>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="site-footer">
+    <span>SpaceChess · original interface for SpaceTen</span>
+    <span class="dot-sep">•</span>
+    <span>Engine: <a href="https://github.com/niklasf/stockfish.js" target="_blank" rel="noopener noreferrer">Stockfish.js</a> (GPLv3), running locally in your browser</span>
+  </footer>
+
+  <dialog class="dialog" id="howDialog" aria-labelledby="howTitle">
+    <div class="dialog-head">
+      <h2 id="howTitle">How to play</h2>
+      <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+    </div>
+    <div class="dialog-body">
+      <p><b>Goal:</b> checkmate the computer's king. You are playing standard chess, with castling, en passant and pawn promotion.</p>
+      <ul>
+        <li><b>Move a piece:</b> click it, then click a highlighted square — or drag and drop it.</li>
+        <li><b>Strength:</b> drag the slider from 100 Elo (beginner) to 3200 Elo (maximum strength) and press <b>Start New Game</b>.</li>
+        <li><b>Help while playing:</b> use <b>Undo</b> to take back your move, <b>Hint</b> for an engine suggestion, <b>Flip</b> to rotate the board, or <b>Resign</b>.</li>
+        <li><b>Sound:</b> toggle the speaker button in the top bar. No sign-in is needed and all moves are calculated on your device.</li>
+      </ul>
+      <p class="muted">The computer is powered by Stockfish running locally as WebAssembly. Strength below ~1300 Elo is shaped by limiting search depth and choosing among plausible moves, so lower-level bots play more like imperfect humans.</p>
+    </div>
+    <div class="dialog-foot">
+      <button class="primary-btn" type="button" data-close-dialog>Got it</button>
+    </div>
+  </dialog>
+
+  <dialog class="dialog small" id="resignDialog" aria-labelledby="resignTitle">
+    <div class="dialog-head">
+      <h2 id="resignTitle">Resign game?</h2>
+      <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+    </div>
+    <div class="dialog-body">
+      <p>This will count as a loss against the computer.</p>
+    </div>
+    <div class="dialog-foot">
+      <button class="secondary-btn" type="button" data-close-dialog>Keep playing</button>
+      <button class="danger-btn" id="confirmResignBtn" type="button">Resign</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

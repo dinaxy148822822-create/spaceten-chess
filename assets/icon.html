@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 512px; height: 512px; overflow: hidden; }
+  .icon {
+    position: relative;
+    width: 512px; height: 512px;
+    background:
+      radial-gradient(circle at 30% 22%, rgba(255,255,255,.28), transparent 42%),
+      linear-gradient(145deg, #8bc255 0%, #6ea53f 42%, #3e6527 100%);
+    overflow: hidden;
+  }
+  .board {
+    position: absolute; inset: -80px;
+    background-image: conic-gradient(rgba(20,32,12,.75) 0 25%, transparent 0 50%, rgba(20,32,12,.75) 0 75%, transparent 0);
+    background-size: 128px 128px;
+    transform: rotate(14deg) scale(1.08);
+    opacity: .18;
+  }
+  .glow {
+    position: absolute; left: 50%; top: 51%; width: 380px; height: 380px;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, rgba(20,35,10,.28), transparent 68%);
+    border-radius: 50%;
+  }
+  .piece {
+    position: absolute; left: 50%; top: 51%;
+    width: 370px; height: 370px;
+    transform: translate(-50%, -50%);
+    filter: drop-shadow(0 18px 14px rgba(10, 20, 5, .42));
+  }
+  .knight-shadow { position: absolute; left: 50%; bottom: 62px; width: 300px; height: 34px; transform: translateX(-50%); border-radius: 50%; background: rgba(8,16,4,.35); filter: blur(9px); }
+  .badge {
+    position: absolute; right: 34px; bottom: 32px;
+    width: 74px; height: 74px; border-radius: 20px;
+    background: linear-gradient(145deg, #2b2825, #191816);
+    box-shadow: 0 8px 16px rgba(0,0,0,.35), inset 0 0 0 2px rgba(255,255,255,.14);
+    display: grid; place-items: center;
+    color: #b6e184; font: 800 28px/1 "Segoe UI", Arial, sans-serif;
+    letter-spacing: -1px;
+  }
+</style>
+</head>
+<body>
+  <div class="icon">
+    <div class="board"></div>
+    <div class="glow"></div>
+    <div class="knight-shadow"></div>
+    <img class="piece" src="pieces/wN.svg" alt="">
+    <div class="badge">SC</div>
+  </div>
+</body>
+</html>

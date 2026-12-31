@@ -1,0 +1,4 @@
+﻿Chessnut chess piece set
+Author: Alexis Luengas (https://github.com/LexLuengas/chessnut-pieces)
+License: Apache License 2.0 (see LICENSE-chessnut.txt)
+Source: https://github.com/lichess-org/lila/tree/master/public/piece/chessnut
